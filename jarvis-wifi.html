@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis · Mesure du Wi-Fi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#0b1220);--fg:var(--tg-theme-text-color,#e5edf7);--sub:var(--tg-theme-hint-color,#8fa3bd);--card:var(--tg-theme-secondary-bg-color,#131d31);
+  --acc:var(--tg-theme-button-color,#2ea6ff);--accfg:var(--tg-theme-button-text-color,#fff);--ok:#16a34a;--moy:#d97706;--ko:#dc2626;--ligne:color-mix(in srgb,var(--fg) 14%,transparent)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+h1{font-size:21px;margin:4px 0 2px}p.sous{margin:0 0 14px;color:var(--sub);font-size:14px}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:16px 0 8px;font-weight:600}
+.puces{display:flex;flex-wrap:wrap;gap:8px}
+.puce{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--ligne);background:var(--card);color:var(--fg);font:inherit;font-size:15px;cursor:pointer}
+.puce[aria-pressed="true"]{background:var(--acc);color:var(--accfg);border-color:transparent}
+.puce:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#autre{display:none;margin-top:8px;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--ligne);background:var(--card);color:var(--fg);font:inherit}
+.alerte{display:none;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--moy) 18%,transparent);border:1px solid color-mix(in srgb,var(--moy) 55%,transparent);font-size:14px}
+.zone{margin-top:20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+#go{width:190px;height:190px;border-radius:50%;border:0;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--acc) 85%,#fff),var(--acc));color:var(--accfg);font:600 19px system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 30px color-mix(in srgb,var(--acc) 40%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#go small{font-weight:400;font-size:13px;opacity:.9}#go:disabled{cursor:default;opacity:.95}
+#go .val{font-size:36px;font-weight:700;line-height:1}
+#etat{min-height:22px;color:var(--sub);font-size:14px;text-align:center}
+.res{display:none;width:100%;background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--ligne)}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:10px}.m b{display:block;font-size:22px}.m span{color:var(--sub);font-size:13px}
+.badge{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
+.badge.vert{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok)}.badge.orange{background:color-mix(in srgb,var(--moy) 22%,transparent);color:var(--moy)}.badge.rouge{background:color-mix(in srgb,var(--ko) 22%,transparent);color:var(--ko)}
+#envoi{display:none;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--acc);color:var(--accfg);font:600 16px system-ui,sans-serif;cursor:pointer}
+.note{margin-top:16px;color:var(--sub);font-size:13px}
+@media (prefers-reduced-motion:no-preference){#go.encours{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.97)}}}
+</style>
+</head>
+<body>
+<main>
+  <h1>📶 La chasse aux zones mortes</h1>
+  <p class="sous">Mesure le Wi-Fi ici, puis envoie le résultat à Jarvis. Recommence dans chaque pièce.</p>
+  <h2 id="tPiece">Où es-tu ?</h2>
+  <div class="puces" id="pieces" role="group" aria-labelledby="tPiece"></div>
+  <input id="autre" type="text" maxlength="30" placeholder="Nom de la pièce" aria-label="Nom de la pièce" autocomplete="off">
+  <h2 id="tEtage">Niveau</h2>
+  <div class="puces" id="etages" role="group" aria-labelledby="tEtage"></div>
+  <div class="alerte" id="alerte" role="alert"></div>
+  <div class="zone">
+    <button id="go" type="button"><span class="lib">Mesurer ici</span><small>une dizaine de secondes</small></button>
+    <div id="etat" aria-live="polite"></div>
+    <div class="res" id="res" aria-live="polite">
+      <div class="grille">
+        <div class="m"><b id="rD">–</b><span>réception (Mbit/s)</span></div>
+        <div class="m"><b id="rU">–</b><span>envoi (Mbit/s)</span></div>
+        <div class="m"><b id="rP">–</b><span>ping (ms)</span></div>
+        <div class="m"><b id="rJ">–</b><span>gigue (ms)</span></div>
+      </div>
+      <span class="badge" id="rQ"></span>
+    </div>
+    <button id="envoi" type="button">Envoyer à Jarvis</button>
+  </div>
+  <p class="note" id="note">Le téléphone doit être connecté au Wi-Fi de la maison (pas en 4G/5G). La mesure passe par le test de vitesse de Cloudflare ; rien d’autre ne quitte le téléphone.</p>
+</main>
+<script>
+(()=>{
+const tg=window.Telegram&&window.Telegram.WebApp,dansTg=!!(tg&&tg.platform&&tg.platform!=='unknown');
+try{if(tg){tg.ready();tg.expand();}}catch(e){}
+const $=id=>document.getElementById(id);
+const memo={lire(k,d){try{const v=localStorage.getItem('jw-'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},ecrire(k,v){try{localStorage.setItem('jw-'+k,JSON.stringify(v));}catch(e){}}};
+const DEFAUT=['Salon','Cuisine','Salle à manger','Bureau','Chambre','Salle de bain','Grenier','Cave','Garage','Jardin'];
+const q=new URLSearchParams(location.search);let pieces=String(q.get('p')||'').split('|').map(x=>x.replace(/[<>]/g,'').trim().slice(0,30)).filter(Boolean);if(!pieces.length)pieces=DEFAUT;
+memo.lire('autres',[]).forEach(x=>{if(!pieces.some(p=>p.toLowerCase()===String(x).toLowerCase()))pieces.push(String(x).slice(0,30));});
+const ETAGES=[['etage','Étage'],['rez','Rez'],['sous-sol','Sous-sol'],['dehors','Dehors']];
+const devine=p=>{const n=p.toLowerCase();if(/grenier|combles|mansarde/.test(n))return 'etage';if(/cave|sous-sol|buanderie/.test(n))return 'sous-sol';if(/jardin|terrasse|balcon|cour|abri/.test(n))return 'dehors';if(/chambre|salle de bain|sdb/.test(n))return memo.lire('etage-chambres','etage');return 'rez';};
+let piece=memo.lire('derniere',''),etage='rez',mesure=null,occupe=false;
+function puces(box,items,actif,choisir){box.innerHTML='';items.forEach(([v,t])=>{const b=document.createElement('button');b.type='button';b.className='puce';b.textContent=t;b.setAttribute('aria-pressed',String(v===actif));b.onclick=()=>choisir(v);box.append(b);});}
+function majPieces(){const items=pieces.map(p=>[p,p]).concat([['__autre','Autre…']]);puces($('pieces'),items,pieces.includes(piece)?piece:(piece?'__autre':''),v=>{
+  if(v==='__autre'){$('autre').style.display='block';$('autre').focus();piece=$('autre').value.trim();}else{$('autre').style.display='none';piece=v;etage=memo.lire('etage:'+v,devine(v));majEtages();}majPieces();majEnvoi();});}
+function majEtages(){puces($('etages'),ETAGES,etage,v=>{etage=v;if(piece)memo.ecrire('etage:'+piece,v);majEtages();});}
+$('autre').addEventListener('input',()=>{piece=$('autre').value.replace(/[<>|]/g,'').trim().slice(0,30);majEnvoi();});
+if(piece&&!pieces.includes(piece)){$('autre').style.display='block';$('autre').value=piece;}
+if(piece)etage=memo.lire('etage:'+piece,devine(piece));majPieces();majEtages();
+/* le téléphone est-il en données mobiles ? (Android le dit, iPhone non) */
+let cellulaire=false;try{const c=navigator.connection;cellulaire=!!(c&&c.type==='cellular');if(c&&c.addEventListener)c.addEventListener('change',()=>{cellulaire=c.type==='cellular';alerteMaj();});}catch(e){}
+function alerteMaj(){const a=$('alerte');if(cellulaire){a.textContent='⚠️ Le téléphone est en données mobiles : active le Wi-Fi, sinon la mesure ne dit rien du Wi-Fi (et consomme tes données).';a.style.display='block';}else a.style.display='none';}
+alerteMaj();
+if(!dansTg)$('note').textContent='Ouvre cette page avec le bouton « 📶 Mesurer ici » dans la conversation avec Jarvis sur Telegram : ici, la mesure s’affiche mais ne peut pas lui être envoyée.';
+/* la mesure : ping, réception (3 flux), envoi (2 flux) auprès de speed.cloudflare.com */
+const CF='https://speed.cloudflare.com',hasard=()=>Math.random().toString(36).slice(2);
+async function mesurerPing(n){const t=[];for(let i=0;i<n;i++){const a=performance.now();try{const r=await fetch(CF+'/__down?bytes=0&r='+hasard(),{cache:'no-store'});await r.arrayBuffer();}catch(e){continue;}t.push(performance.now()-a);}
+  if(t.length>3)t.shift();if(!t.length)throw new Error('pas de réponse d’Internet');const s=t.slice().sort((a,b)=>a-b),med=s[Math.floor(s.length/2)];let j=0;for(let i=1;i<t.length;i++)j+=Math.abs(t[i]-t[i-1]);
+  return {ping:med,jit:t.length>1?j/(t.length-1):0};}
+async function mesurerReception(duree,maxOctets,montrer){const ctrl=new AbortController(),t0=performance.now();let total=0,stop=false,tA=null,oA=0,dern=0;
+  const fin=setTimeout(()=>{stop=true;ctrl.abort();},duree+1500);
+  const flux=async()=>{while(!stop){try{const r=await fetch(CF+'/__down?bytes=25000000&r='+hasard(),{cache:'no-store',signal:ctrl.signal}),rd=r.body.getReader();
+      for(;;){const {done,value}=await rd.read();if(done)break;total+=value.length;const t=performance.now();if(tA===null&&t-t0>800){tA=t;oA=total;}
+        if(tA!==null&&t-dern>250){dern=t;montrer((total-oA)*8/((t-tA)/1000)/1e6);}
+        if(stop||total>=maxOctets||t-t0>=duree){stop=true;try{rd.cancel();}catch(e){}break;}}}
+    catch(e){if(stop)break;await new Promise(r=>setTimeout(r,200));if(performance.now()-t0>duree)stop=true;}}};
+  await Promise.all([flux(),flux(),flux()]);clearTimeout(fin);try{ctrl.abort();}catch(e){}
+  const t=performance.now();if(tA===null){tA=t0;oA=0;}const dt=(t-tA)/1000;return dt>.2?(total-oA)*8/dt/1e6:0;}
+async function mesurerEnvoi(duree,montrer){const ctrl=new AbortController(),t0=performance.now(),buf=new Uint8Array(8*1024*1024);for(let i=0;i<buf.length;i+=65536)crypto.getRandomValues(buf.subarray(i,i+65536));
+  let total=0,taille=256*1024,stop=false,tFin=t0;const fin=setTimeout(()=>{stop=true;ctrl.abort();},duree+4000);
+  const flux=async()=>{while(!stop&&performance.now()-t0<duree){const a=performance.now();try{await fetch(CF+'/__up?r='+hasard(),{method:'POST',body:buf.subarray(0,taille),signal:ctrl.signal,cache:'no-store'});}catch(e){break;}
+      const t=performance.now();total+=taille;tFin=t;if(t-a<1200&&taille<buf.length)taille=Math.min(buf.length,taille*2);montrer(total*8/((t-t0)/1000)/1e6);}};
+  await Promise.all([flux(),flux()]);clearTimeout(fin);try{ctrl.abort();}catch(e){}const dt=(tFin-t0)/1000;return dt>.2?total*8/dt/1e6:0;}
+function qualite(d,p){if(d<5||p>150)return ['rouge','🔴 Zone morte'];if(d<20||p>60)return ['orange','🟠 Faible'];return ['vert','🟢 Bon'];}
+const go=$('go');
+function bouton(t,s,val){go.innerHTML='';if(val!=null){const v=document.createElement('span');v.className='val';v.textContent=val;go.append(v);}const l=document.createElement('span');l.className='lib';l.textContent=t;go.append(l);if(s){const m=document.createElement('small');m.textContent=s;go.append(m);}}
+const r1=x=>Math.round(x*10)/10;
+go.onclick=async()=>{if(occupe)return;if(cellulaire&&!confirm('Le téléphone est en données mobiles : mesurer quand même ?'))return;
+  occupe=true;go.disabled=true;go.classList.add('encours');$('res').style.display='none';$('envoi').style.display='none';try{if(tg&&tg.MainButton)tg.MainButton.hide();}catch(e){}mesure=null;
+  try{bouton('Ping…','1/3','…');$('etat').textContent='Je mesure le temps de réponse…';const p=await mesurerPing(8);
+    bouton('Réception','2/3 · Mbit/s','0');$('etat').textContent='Je télécharge pendant 6 secondes…';const d=await mesurerReception(6000,80e6,v=>bouton('Réception','2/3 · Mbit/s',String(Math.round(v))));
+    bouton('Envoi','3/3 · Mbit/s','0');$('etat').textContent='J’envoie pendant 5 secondes…';const u=await mesurerEnvoi(5000,v=>bouton('Envoi','3/3 · Mbit/s',String(Math.round(v))));
+    mesure={d:r1(d),u:r1(u),ping:Math.round(p.ping),jit:Math.round(p.jit)};
+    $('rD').textContent=mesure.d;$('rU').textContent=mesure.u;$('rP').textContent=mesure.ping;$('rJ').textContent=mesure.jit;const [k,t]=qualite(mesure.d,mesure.ping);const b=$('rQ');b.className='badge '+k;b.textContent=t;
+    $('res').style.display='block';try{$('res').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){}$('etat').textContent=dansTg?'Choisis bien la pièce, puis envoie le résultat à Jarvis.':'Mesure terminée.';bouton('Mesurer encore','');majEnvoi();
+    try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred('success');}catch(e){}}
+  catch(e){$('etat').textContent='La mesure n’a pas abouti ('+(e&&e.message||'erreur')+') : vérifie le Wi-Fi et recommence.';bouton('Réessayer','');}
+  finally{occupe=false;go.disabled=false;go.classList.remove('encours');}};
+function majEnvoi(){const pret=!!(mesure&&piece);if(dansTg&&tg.MainButton){try{if(pret){tg.MainButton.setText('Envoyer à Jarvis · '+piece);tg.MainButton.show();}else tg.MainButton.hide();}catch(e){}}
+  else $('envoi').style.display=pret&&dansTg?'block':'none';}
+function envoyer(){if(!mesure||!piece)return;memo.ecrire('derniere',piece);if(!pieces.includes(piece)){const a=memo.lire('autres',[]);if(!a.includes(piece))memo.ecrire('autres',a.concat([piece]).slice(-8));}
+  memo.ecrire('etage:'+piece,etage);if(/chambre/i.test(piece))memo.ecrire('etage-chambres',etage);
+  const data=JSON.stringify({v:1,p:piece,e:etage,d:mesure.d,u:mesure.u,ping:mesure.ping,jit:mesure.jit});try{tg.sendData(data);}catch(e){$('etat').textContent='Envoi impossible : ouvre cette page depuis le bouton « 📶 Mesurer ici » de Telegram.';}}
+try{if(tg&&tg.MainButton)tg.MainButton.onClick(envoyer);}catch(e){}
+$('envoi').onclick=envoyer;
+})();
+</script>
+</body>
+</html>
