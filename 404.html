@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page introuvable</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#120405;color:#fde68a;font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:16px;box-sizing:border-box}
+  a{color:#fff3c4}
+  main{max-width:560px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cette page n’existe pas</h1>
+  <p>Pour la cheminée, l’adresse est <a href="/Jarvis/feu.html">jordy16-ops.github.io/Jarvis/feu.html</a>.</p>
+</main>
+<script>
+/* une adresse tapée à la main (accent, majuscule, « .html » oublié…) : on retrouve la bonne page en gardant ce qui suit le « ? » et le « # » */
+(function(){try{const p=decodeURIComponent(location.pathname).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),q=location.search+location.hash;
+  const c=/chemin|chemine|feu|fire|noel/.test(p)?'feu.html':/wi-?fi/.test(p)?'jarvis-wifi.html':/tablette/.test(p)?'jarvis-tablette.html':/(^|\/)(jarvis-)?ar(\.html?)?$/.test(p)?'jarvis-ar.html':'';
+  if(c&&!p.endsWith('/'+c))location.replace('/Jarvis/'+c+q);}catch(e){}})();
+</script>
+</body>
+</html>

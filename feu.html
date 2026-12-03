@@ -176,8 +176,11 @@ function chemYoutube(boite,id,o){o=o||{};const st={p:null,pret:false,fini:false,
 (function(){
   /* les prénoms des chaussettes viennent seulement de l’adresse (feu.html?n=Prénom,Prénom) : rien de personnel dans la page */
   /* par défaut : la vraie vidéo de feu ; « v=dessin » pour le feu dessiné, ou un autre identifiant YouTube ; prénoms séparés par des virgules (ou |) */
-  let noms=[],vid='e7xYgbsbImA';try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');if(q)noms=q.split(/[|,;]/).map(x=>x.trim()).filter(Boolean).slice(0,16);
-    if(v!=null){const w=v.trim();vid=/^[A-Za-z0-9_-]{11}$/.test(w)?w:'';}}catch(e){}
+  /* sans rien dans l’adresse : ce que cette télé a déjà reçu une fois (gardé seulement sur cette télé) */
+  let noms=[],vid='e7xYgbsbImA';try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');let memo=null;try{memo=JSON.parse(localStorage.getItem('cheminee-tele')||'null');}catch(e){}
+    if(q!=null)noms=q.split(/[|,;]/).map(x=>x.trim()).filter(Boolean).slice(0,16);else if(memo&&Array.isArray(memo.n))noms=memo.n.slice(0,16);
+    if(v!=null){const w=v.trim();vid=/^[A-Za-z0-9_-]{11}$/.test(w)?w:'';}else if(memo&&typeof memo.v==='string')vid=memo.v;
+    if(q!=null||v!=null){try{localStorage.setItem('cheminee-tele',JSON.stringify({n:noms,v:vid}));}catch(e){}}}catch(e){}
   const cv=document.getElementById('feu'),boite=document.getElementById('video');
   const m=chemMoteur(cv,{noms,vides:3,video:!!vid,rect:r=>{Object.assign(boite.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}});
   /* le crépitement fabriqué ici (seulement pour le feu dessiné : la vidéo a son propre son) */
