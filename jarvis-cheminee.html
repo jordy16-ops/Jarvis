@@ -174,8 +174,10 @@ function chemYoutube(boite,id,o){o=o||{};const st={p:null,pret:false,fini:false,
   return {son(on){st.son=!!on;try{if(on){st.p.unMute();st.p.setVolume(st.vol);st.p.playVideo();}else st.p.mute();}catch(_){}},volume(v){st.vol=v;try{if(st.son)st.p.setVolume(v);}catch(_){}},
     stop(){st.fini=true;clearTimeout(garde);try{st.p&&st.p.destroy&&st.p.destroy();}catch(_){}boite.innerHTML='';},pret:()=>st.pret,sonActif:()=>st.son};}
 (function(){
-  /* les prénoms des chaussettes et la vidéo viennent seulement de l’adresse (?n=Prénom|Prénom&v=identifiant YouTube) : rien de personnel dans la page */
-  let noms=[],vid='';try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');if(q)noms=q.split('|').map(x=>x.trim()).filter(Boolean).slice(0,16);if(v&&/^[A-Za-z0-9_-]{11}$/.test(v))vid=v;}catch(e){}
+  /* les prénoms des chaussettes viennent seulement de l’adresse (feu.html?n=Prénom,Prénom) : rien de personnel dans la page */
+  /* par défaut : la vraie vidéo de feu ; « v=dessin » pour le feu dessiné, ou un autre identifiant YouTube ; prénoms séparés par des virgules (ou |) */
+  let noms=[],vid='e7xYgbsbImA';try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');if(q)noms=q.split(/[|,;]/).map(x=>x.trim()).filter(Boolean).slice(0,16);
+    if(v!=null){const w=v.trim();vid=/^[A-Za-z0-9_-]{11}$/.test(w)?w:'';}}catch(e){}
   const cv=document.getElementById('feu'),boite=document.getElementById('video');
   const m=chemMoteur(cv,{noms,vides:3,video:!!vid,rect:r=>{Object.assign(boite.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}});
   /* le crépitement fabriqué ici (seulement pour le feu dessiné : la vidéo a son propre son) */
