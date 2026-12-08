@@ -21,7 +21,7 @@
 </style>
 </head>
 <body>
-<canvas id="feu" aria-label="Un feu de cheminée qui crépite" role="img"></canvas>
+<canvas id="feu" aria-label="Un feu de cheminée qui crépite, avec les chaussettes de Noël" role="img"></canvas>
 <div id="video"></div>
 <div class="barre">
   <button id="son" type="button" aria-label="Mettre le son du feu" aria-pressed="false" autofocus>🔇</button>
@@ -173,16 +173,138 @@ function chemYoutube(boite,id,o){o=o||{};const st={p:null,pret:false,fini:false,
   const garde=setTimeout(()=>{if(!st.pret&&!st.fini){try{o.erreur&&o.erreur('delai');}catch(_){}}},15000);
   return {son(on){st.son=!!on;try{if(on){st.p.unMute();st.p.setVolume(st.vol);st.p.playVideo();}else st.p.mute();}catch(_){}},volume(v){st.vol=v;try{if(st.son)st.p.setVolume(v);}catch(_){}},
     stop(){st.fini=true;clearTimeout(garde);try{st.p&&st.p.destroy&&st.p.destroy();}catch(_){}boite.innerHTML='';},pret:()=>st.pret,sonActif:()=>st.son};}
+/* ---------- La cheminée en photo (l’image choisie le 8 décembre 2026)
+   La photo du feu de bois, les prénoms brodés sur les sept chaussettes (ils viennent de l’adresse ou de Jarvis : rien de personnel
+   dans l’image, les revers sont vides), et le feu qui vit : les flammes ondulent et montent, les braises respirent, la lumière
+   du feu vacille sur la pièce, des étincelles s’envolent, la guirlande et les bougies scintillent. WebGL si possible
+   (sinon la photo avec la lumière et les étincelles). Partagé par Jarvis et la page de la télé (feu.html). ---------- */
+const CH_PHOTO={L:1672,H:941,
+  /* les revers des chaussettes, de gauche à droite : centre (x, y), inclinaison (degrés), largeur utile, couleur du revers (0 rouge, 1 vert, 2 crème) */
+  chaussettes:[[336,158,20.1,86,0],[512,156,20.4,84,0],[688,156,21,83,1],[879,158,20.7,88,2],[1052,158,20.6,86,1],[1232,155,20.7,85,0],[1400,157,22.2,82,2]],
+  police:'"Libre Baskerville",Georgia,"Times New Roman",serif'};
+function chemPhoto(cv,o){o=o||{};
+  const C=CH_PHOTO,base=o.base||'',propre=l=>(l||[]).map(x=>String(x||'').replace(/[<>|]/g,'').trim().slice(0,16)).filter(Boolean).slice(0,C.chaussettes.length);
+  const st={noms:propre(o.noms),raf:0,fini:false,gl:null,prog:null,tex:{},img:null,masq:null,compo:null,etin:[],q:1,lent:0,der:0,t0:performance.now(),W:0,H:0,fit:null,spr:null,dpr:1};
+  const calme=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}})();
+  const ov=document.createElement('canvas');ov.setAttribute('aria-hidden','true');ov.style.cssText=(cv.style.cssText||'')+';pointer-events:none';
+  if(!cv.style.cssText){ov.style.position=getComputedStyle(cv).position==='absolute'?'absolute':'fixed';ov.style.inset='0';ov.style.width='100%';ov.style.height='100%';}
+  ov.style.zIndex=String((parseInt(getComputedStyle(cv).zIndex)||0)+1);cv.after(ov);
+  /* ---- la photo avec les prénoms brodés ---- */
+  function composer(){if(!st.img)return;const c=st.compo||(st.compo=document.createElement('canvas'));c.width=C.L;c.height=C.H;const x=c.getContext('2d');x.drawImage(st.img,0,0,C.L,C.H);
+    C.chaussettes.forEach(([cx,cy,a,mw,cl],i)=>{const n=st.noms[i];if(!n)return;
+      /* le prénom est écrit à part (avec le relief de la broderie sur les lettres seulement), puis posé sur le revers, incliné comme lui */
+      const L=document.createElement('canvas');L.width=mw+24;L.height=48;const y=L.getContext('2d');let t=23;y.font=`700 ${t}px ${C.police}`;
+      /* un prénom long est d’abord un peu resserré (comme une broderie), puis écrit plus petit s’il le faut */
+      let lg=y.measureText(n).width,sx=lg>mw?Math.max(.8,mw/lg):1;while(lg*sx>mw&&t>11){t-=.5;y.font=`700 ${t}px ${C.police}`;lg=y.measureText(n).width;}
+      y.textAlign='center';y.textBaseline='middle';y.fillStyle=cl===2?'#8a1416':'#fbf3e4';y.save();y.translate(L.width/2,24);y.scale(sx,1);y.fillText(n,0,0);y.restore();
+      y.globalCompositeOperation='source-atop';const g=y.createLinearGradient(0,24-t/2,0,24+t/2);g.addColorStop(0,'rgba(255,255,255,.2)');g.addColorStop(.55,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.18)');y.fillStyle=g;y.fillRect(0,0,L.width,L.height);
+      x.save();x.translate(cx,cy);x.rotate(a*Math.PI/180);
+      if(cl===2){x.shadowColor='rgba(60,10,0,.35)';x.shadowBlur=1.2;x.shadowOffsetY=.8;}else{x.shadowColor='rgba(25,0,0,.65)';x.shadowBlur=1.6;x.shadowOffsetY=1;}
+      x.drawImage(L,-L.width/2,-24);x.restore();});
+    if(st.gl)televerser('img',c);}
+  /* ---- WebGL ---- */
+  const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uImg,uMasq,uBruit;uniform vec2 uRes;uniform vec4 uFit;uniform float uT,uFl,uCalme;
+float N(vec2 p){return texture2D(uBruit,p/128.).r;}float N2(vec2 p){return texture2D(uBruit,p/128.).g;}
+float fbm(vec2 p){return .5*N(p)+.25*N(p*2.07+vec2(17.3,5.1))+.125*N(p*4.13+vec2(41.7,9.2))+.0625;}
+void main(){vec2 f=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);vec2 uv=(f-uFit.zw)/uFit.xy;
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gl_FragColor=vec4(.07,.016,.02,1.);return;}
+  vec3 m=texture2D(uMasq,uv).rgb;float t=uT*(1.-uCalme);vec2 d=vec2(0.);
+  if(m.r>.004){vec2 q=vec2(uv.x*38.,uv.y*20.-t*3.2);float a=fbm(q)-.5,b=fbm(q+vec2(51.,23.))-.5;float haut=smoothstep(.86,.36,uv.y);
+    d=vec2(a*.011,b*.014-.005*haut)*m.r*(.5+.5*haut);}
+  vec3 c=texture2D(uImg,uv+d).rgb;
+  if(m.g>.01){float w=fbm(vec2(uv.x*70.,uv.y*28.-t*6.5));c+=vec3(1.,.6,.2)*smoothstep(.6,.86,w)*m.g*smoothstep(.82,.42,uv.y)*.2*(1.-uCalme);
+    c*=mix(1.,.9+.2*uFl+.16*(N(vec2(uv.x*36.,t*3.3))-.5),m.r);}
+  if(m.b>.01){float br=N2(uv*vec2(150.,85.)+vec2(t*.4,t*.15));c*=1.+m.b*(br-.45)*.6;}
+  vec2 p=(uv-vec2(.5,.66))*vec2(1.78,1.);float r=length(p);float l=(1.-smoothstep(.12,1.1,r))*(1.-m.g*.6);
+  c*=1.+l*(uFl-.5)*.17;c+=l*vec3(.05,.018,0.)*(uFl-.3);
+  if(uv.y<.115){float L=dot(c,vec3(.3,.59,.11));float s=smoothstep(.5,.85,L);vec2 cell=floor(uv*vec2(140.,80.));float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+    c*=1.+s*.45*sin(t*(1.1+h*2.6)+h*6.283)*(1.-uCalme);}
+  gl_FragColor=vec4(c,1.);}`;
+  function televerser(nom,src,bruit){const gl=st.gl;if(!gl)return;let t=st.tex[nom];if(!t){t=st.tex[nom]=gl.createTexture();}gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    if(bruit){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);}
+    else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);}
+  function initGL(){let gl=null;try{gl=cv.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false})||cv.getContext('experimental-webgl');}catch(e){}if(!gl)return false;
+    const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)||'shader');return s;};
+    try{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('link');
+      gl.useProgram(p);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(p,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+      st.gl=gl;st.prog=p;st.u={};['uImg','uMasq','uBruit','uRes','uFit','uT','uFl','uCalme'].forEach(k=>st.u[k]=gl.getUniformLocation(p,k));
+      const n=new Uint8Array(128*128*4);for(let i=0;i<n.length;i++)n[i]=Math.random()*256|0;televerser('bruit',n,true);
+      gl.uniform1i(st.u.uImg,0);gl.uniform1i(st.u.uMasq,1);gl.uniform1i(st.u.uBruit,2);gl.uniform1f(st.u.uCalme,calme?1:0);return true;}
+    catch(e){st.gl=null;st.tex={};try{console.warn('cheminée photo : WebGL',e);}catch(_){}
+      /* le canvas a déjà un contexte WebGL : on le remplace par un neuf pour dessiner en 2D */
+      try{const nv=cv.cloneNode(false);cv.replaceWith(nv);cv=nv;}catch(_){}return false;}}
+  /* ---- la taille ---- */
+  function taille(){const r=cv.getBoundingClientRect(),W=Math.max(1,r.width),H=Math.max(1,r.height),dpr=Math.min(2,window.devicePixelRatio||1);
+    const k=Math.min(1,1920/(W*dpr))*st.q,bw=Math.max(2,Math.round(W*dpr*k)),bh=Math.max(2,Math.round(H*dpr*k));
+    if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}const ow=Math.round(W*Math.min(dpr,1.5)),oh=Math.round(H*Math.min(dpr,1.5));if(ov.width!==ow||ov.height!==oh){ov.width=ow;ov.height=oh;}
+    /* toute la photo si l’écran est presque au même format, sinon elle est entière avec des bandes sombres */
+    const sc=Math.max(W/C.L,H/C.H),coupe=Math.max(1-W/(C.L*sc),1-H/(C.H*sc)),s=coupe<=.14?sc:Math.min(W/C.L,H/C.H);
+    st.fit={s,x:(W-C.L*s)/2,y:(H-C.H*s)/2,W,H};st.W=W;st.H=H;}
+  /* ---- les étincelles (sur un calque au-dessus) ---- */
+  function sprite(){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),g=x.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'rgba(255,245,200,1)');g.addColorStop(.25,'rgba(255,190,90,.9)');g.addColorStop(.6,'rgba(255,110,20,.28)');g.addColorStop(1,'rgba(255,80,0,0)');x.fillStyle=g;x.fillRect(0,0,32,32);return c;}
+  function etincelles(dt){const x=ov.getContext('2d'),F=st.fit;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,ov.width,ov.height);if(calme||!F)return;
+    const k=ov.width/F.W;if(Math.random()<dt*9)st.etin.push({x:430+Math.random()*830,y:700+Math.random()*60,vx:(Math.random()-.5)*30,vy:-(60+Math.random()*95),v:0,vie:1.3+Math.random()*2.2,r:.8+Math.random()*1.6,ph:Math.random()*6});
+    if(st.etin.length>90)st.etin.splice(0,st.etin.length-90);x.globalCompositeOperation='lighter';
+    st.etin=st.etin.filter(e=>{e.v+=dt;if(e.v>e.vie||e.y<352)return false;e.vy+=-8*dt;e.x+=(e.vx+Math.sin(e.v*3+e.ph)*14)*dt;e.y+=e.vy*dt;
+      const a=Math.min(1,e.v/.2)*Math.max(0,1-Math.max(0,e.v-e.vie*.55)/(e.vie*.45))*(.65+.35*Math.sin(e.v*20+e.ph));const sx=(F.x+e.x*F.s)*k,sy=(F.y+e.y*F.s)*k,sz=e.r*F.s*k*7;
+      x.globalAlpha=Math.max(0,a);x.drawImage(st.spr,sx-sz/2,sy-sz/2,sz,sz);return true;});x.globalAlpha=1;x.globalCompositeOperation='source-over';}
+  /* ---- la lumière du feu : plusieurs vacillements mêlés ---- */
+  let alea=.5,aleaC=.5;
+  function vacille(t){if(Math.random()<.08)aleaC=Math.random();alea+=(aleaC-alea)*.12;return Math.max(0,Math.min(1,.5+.2*Math.sin(t*2.1)*Math.sin(t*3.7+1.3)+.13*Math.sin(t*7.9+Math.sin(t*.9)*3)+.22*(alea-.5)));}
+  /* ---- sans WebGL : la photo, la lumière qui vacille et les étincelles ---- */
+  function dessin2d(fl){const x=cv.getContext('2d'),F=st.fit;if(!x||!F)return;const k=cv.width/F.W;x.setTransform(1,0,0,1,0,0);x.fillStyle='#120405';x.fillRect(0,0,cv.width,cv.height);
+    x.setTransform(k*F.s,0,0,k*F.s,k*F.x,k*F.y);x.drawImage(st.compo||st.img,0,0,C.L,C.H);
+    x.globalCompositeOperation='lighter';const g=x.createRadialGradient(836,620,40,836,600,720);g.addColorStop(0,`rgba(255,140,40,${.10+.14*fl})`);g.addColorStop(1,'rgba(255,100,20,0)');x.fillStyle=g;x.fillRect(0,0,C.L,C.H);x.globalCompositeOperation='source-over';}
+  function image(){if(st.fini)return;st.raf=requestAnimationFrame(image);const now=performance.now();if(document.hidden)return;const dt=Math.min(.1,(now-(st.der||now))/1000);if(st.der&&now-st.der<30)return;st.der=now;
+    taille();const t=((now-st.t0)/1000)%1000,fl=calme?.5:vacille(t);
+    if(st.gl){const gl=st.gl,F=st.fit,k=cv.width/F.W;gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(st.u.uRes,cv.width,cv.height);gl.uniform4f(st.u.uFit,C.L*F.s*k,C.H*F.s*k,F.x*k,F.y*k);gl.uniform1f(st.u.uT,t);gl.uniform1f(st.u.uFl,fl);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,st.tex.img);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,st.tex.masq);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,st.tex.bruit);gl.drawArrays(gl.TRIANGLES,0,3);}
+    else dessin2d(fl);
+    etincelles(dt);
+    /* trop lent (télé modeste) : on dessine en plus petit */
+    if(dt>.055)st.lent++;else st.lent=Math.max(0,st.lent-.25);if(st.lent>45&&st.q>.5){st.q=Math.max(.5,st.q*.8);st.lent=0;}}
+  function charger(src,cors){return new Promise((ok,ko)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ko(new Error('image '+src));i.src=src;});}
+  st.spr=sprite();
+  (async()=>{try{const cors=/^https?:/.test(base)&&!base.startsWith(location.origin);const [img,masq]=await Promise.all([charger(base+'cheminee-photo.jpg',cors),charger(base+'cheminee-feu.png',cors).catch(()=>null)]);if(st.fini)return;
+      st.img=img;st.masq=masq;const webgl=masq&&initGL();
+      if(webgl){televerser('masq',masq);}
+      composer();
+      /* la police des prénoms brodés (Libre Baskerville, licence libre OFL), servie avec la photo : rien chez Google */
+      try{if(window.FontFace&&document.fonts){const f=new FontFace('Libre Baskerville',`url("${base}libre-baskerville-700.woff2") format("woff2")`,{weight:'700',style:'normal'});
+        f.load().then(ff=>{document.fonts.add(ff);if(!st.fini)composer();}).catch(()=>{});}}catch(e){}
+      st.raf=requestAnimationFrame(image);try{o.pret&&o.pret(webgl?'webgl':'2d');}catch(e){}}
+    catch(e){try{o.erreur&&o.erreur(e.message);}catch(_){}}})();
+  return {noms(l){st.noms=propre(l);composer();},stop(){st.fini=true;cancelAnimationFrame(st.raf);try{ov.remove();}catch(e){}try{const x=st.gl&&st.gl.getExtension('WEBGL_lose_context');x&&x.loseContext();}catch(e){}st.gl=null;},
+    capacite:()=>C.chaussettes.length,webgl:()=>!!st.gl};}
 (function(){
   /* les prénoms des chaussettes viennent seulement de l’adresse (feu.html?n=Prénom,Prénom) : rien de personnel dans la page */
-  /* par défaut : la vraie vidéo de feu ; « v=dessin » pour le feu dessiné, ou un autre identifiant YouTube ; prénoms séparés par des virgules (ou |) */
+  /* par défaut : la cheminée en photo (sept chaussettes) ; « v=video » (ou un identifiant YouTube) pour la vraie vidéo de feu, « v=dessin » pour le feu dessiné ;
+     plus de sept prénoms sans rien dire : la vidéo (les chaussettes tout autour, seize au plus). Prénoms séparés par des virgules (ou |) */
   /* sans rien dans l’adresse : ce que cette télé a déjà reçu une fois (gardé seulement sur cette télé) */
-  let noms=[],vid='e7xYgbsbImA';try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');let memo=null;try{memo=JSON.parse(localStorage.getItem('cheminee-tele')||'null');}catch(e){}
+  const VID0='e7xYgbsbImA',ID=/^[A-Za-z0-9_-]{11}$/;let noms=[],mode='photo',vid=VID0;
+  try{const P=new URLSearchParams(location.search),q=P.get('n'),v=P.get('v');let memo=null;try{memo=JSON.parse(localStorage.getItem('cheminee-tele')||'null');}catch(e){}
     if(q!=null)noms=q.split(/[|,;]/).map(x=>x.trim()).filter(Boolean).slice(0,16);else if(memo&&Array.isArray(memo.n))noms=memo.n.slice(0,16);
-    if(v!=null){const w=v.trim();vid=/^[A-Za-z0-9_-]{11}$/.test(w)?w:'';}else if(memo&&typeof memo.v==='string')vid=memo.v;
-    if(q!=null||v!=null){try{localStorage.setItem('cheminee-tele',JSON.stringify({n:noms,v:vid}));}catch(e){}}}catch(e){}
-  const cv=document.getElementById('feu'),boite=document.getElementById('video');
-  const m=chemMoteur(cv,{noms,vides:3,video:!!vid,rect:r=>{Object.assign(boite.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}});
+    if(v!=null){const w=v.trim();if(/^photo$/i.test(w))mode='photo';else if(/^dessin$/i.test(w)||w==='')mode='dessin';else if(/^vid[eé]o$/i.test(w))mode='video';else if(ID.test(w)){mode='video';vid=w;}}
+    else if(memo&&typeof memo.m==='string'){mode=['photo','video','dessin'].includes(memo.m)?memo.m:'photo';if(typeof memo.v==='string'&&ID.test(memo.v))vid=memo.v;}
+    else if(memo&&typeof memo.v==='string'){if(memo.v==='')mode='dessin';else if(ID.test(memo.v)&&memo.v!==VID0){mode='video';vid=memo.v;}}
+    if(mode==='photo'&&v==null&&noms.length>CH_PHOTO.chaussettes.length)mode='video';
+    if(q!=null||v!=null){try{localStorage.setItem('cheminee-tele',JSON.stringify({n:noms,m:mode,v:vid}));}catch(e){}}}catch(e){}
+  let cv=document.getElementById('feu');const boite=document.getElementById('video');
+  let m=null,ph=null;
+  /* le moteur dessiné (avec ou sans la vidéo dans le foyer) */
+  function moteur(video){cv=document.getElementById('feu');m=chemMoteur(cv,{noms,vides:3,video,rect:r=>{Object.assign(boite.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}});}
+  if(mode==='photo'){boite.style.display='none';
+    /* la photo ne se charge pas : le feu dessiné prend le relais */
+    ph=chemPhoto(cv,{noms,base:'',erreur:()=>{try{ph&&ph.stop();}catch(e){}ph=null;moteur(false);}});}
+  else moteur(mode==='video');
   /* le crépitement fabriqué ici (seulement pour le feu dessiné : la vidéo a son propre son) */
   let ac=null,mg=null;
   function bruit(type){const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let x=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(type==='brun'){x=(x+.02*w)/1.02;d[i]=x*3.5;}else d[i]=w;}
@@ -197,8 +319,8 @@ function chemYoutube(boite,id,o){o=o||{};const st={p:null,pret:false,fini:false,
     const pop=()=>{if(mg.gain.value>.01)tic(900,1,.15,.15);setTimeout(pop,2000+Math.random()*4000);};setTimeout(pop,2000);}
   /* la vraie vidéo (le lecteur officiel de YouTube, rien par-dessus) ; si elle ne passe pas : le feu dessiné */
   let yt=null,actif=false;const bSon=document.getElementById('son'),aide=document.getElementById('aide');
-  function sansVideo(){if(yt){try{yt.stop();}catch(e){}yt=null;}boite.style.display='none';m.video(false);if(actif)crepitement(true);}
-  if(vid)yt=chemYoutube(boite,vid,{son:false,volume:80,erreur:()=>sansVideo()});
+  function sansVideo(){if(yt){try{yt.stop();}catch(e){}yt=null;}boite.style.display='none';try{m&&m.video(false);}catch(e){}if(actif)crepitement(true);}
+  if(mode==='video')yt=chemYoutube(boite,vid,{son:false,volume:80,erreur:()=>sansVideo()});
   function basculer(on){actif=on;if(yt)yt.son(on);else crepitement(on);bSon.textContent=on?'🔊':'🔇';bSon.setAttribute('aria-pressed',on?'true':'false');bSon.setAttribute('aria-label',on?'Couper le son du feu':'Mettre le son du feu');aide.style.opacity='0';}
   bSon.onclick=e=>{e.stopPropagation();basculer(!actif);};
   const plein=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}catch(_){}};
